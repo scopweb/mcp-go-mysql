@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-10-15
+
+- Added optional `MYSQL_PASSWORD_ENV` and `SAFETY_KEY_ENV` references; literal profiles and legacy environment configuration remain supported.
+- Load the first `.env` from the installation root, configured profile directory, Claude roaming directory, or legacy working directory. Process variables take precedence.
+- Parse literal quoted/unquoted single-line dotenv values and comments without interpolation; loading never rewrites configuration.
+- Added precedence, missing-secret, backward-compatibility, and repeated-load idempotence tests.
+
+## [3.2.1] - 2026-10-15
+
+- Discover `mysql-profiles.json` in the MCP installation root first (parent of `dist`/`bin`), then the explicit `MYSQL_PROFILES_FILE` fallback or `%APPDATA%/Claude/mysql-profiles.json`.
+- Ignore the root credentials file in Git and test discovery precedence and missing/invalid file behavior.
+
+## [3.2.0] - 2026-10-15
+
+- Added `MYSQL_PROFILES_FILE`, `profiles` discovery, and an explicit `profile` argument on every database tool in multi-profile mode.
+- Each profile owns its credentials, security policy, TLS setting, and lazy connection pool. No global profile switching or environment mutation.
+- Preserved single-connection environment configuration with optional `default` profile.
+- Removed the eager startup database probe and close all clients on stdio shutdown.
+- Added profile routing, validation, discovery, legacy compatibility, and policy-isolation tests.
+
 ## [3.1.0] - 2026-09-25
 
 ### Housekeeping

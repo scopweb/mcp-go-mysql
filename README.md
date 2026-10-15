@@ -1,8 +1,123 @@
 # mcp-go-mysql
 
 A Model Context Protocol (MCP) server for MySQL and MariaDB, written in Go.
-Current release: **3.1.0**. Lets Claude Desktop (or any MCP client) explore and
+Current release: **3.3.0**. Lets Claude Desktop (or any MCP client) explore and
 modify a database through a small, well-defined set of tools.
+
+## Multiple connection profiles (one MCP entry)
+
+The server first looks for `mysql-profiles.json` in its installation root (the
+executable's directory, or its parent if the executable is in `dist` or `bin`).
+If absent, it uses `MYSQL_PROFILES_FILE` when set, otherwise
+`%APPDATA%/Claude/mysql-profiles.json` on Windows. An invalid or unreadable file
+fails startup rather than silently selecting another database configuration.
+
+The profiles file contains:
+
+```json
+{
+  "profiles": {
+    "sales": {
+      "MYSQL_HOST": "localhost",
+      "MYSQL_PORT": "3306",
+      "MYSQL_USER": "sales_app",
+      "MYSQL_PASSWORD": "your-password",
+      "MYSQL_DATABASE": "sales",
+      "MAX_SAFE_ROWS": "100",
+      "ALLOW_DDL": "false"
+    }
+  }
+}
+```
+
+Configure one Claude Desktop entry:
+
+```json
+{
+  "mcpServers": {
+    "mysql": {
+      "command": "C:\\MCPs\\clone\\mcp-go-mysql\\dist\\mysql-mcp-3.3.0.exe",
+      "env": {
+        "MYSQL_PROFILES_FILE": "C:\\Users\\DAVID\\AppData\\Roaming\\Claude\\mysql-profiles.json"
+      }
+    }
+  }
+}
+```
+
+Call `profiles` to list names (no credentials or database connection). Every
+other tool requires `profile`, e.g. `query` with
+`{"profile":"sales","sql":"SELECT 1"}`. There is no global active profile.
+Clients and connection pools are independent and created on first use; shutdown
+closes all pools. Calls are dispatched serially. Profiles are loaded at startup;
+restart the MCP after changing the file.
+
+Each profile accepts string settings `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`,
+`MYSQL_PASSWORD`, `MYSQL_DATABASE`, `DB_TYPE`, `DB_USE_TLS`, `MAX_SAFE_ROWS`,
+`SAFETY_KEY`, `ALLOWED_TABLES`, and `ALLOW_DDL`. Host, user, and database are required.
+Missing settings use the normal defaults, **not another profile or process-level
+credentials/policy**. `LOG_PATH` is process-wide, set on the MCP entry.
+Keep the profiles file private and outside version control.
+
+When no profiles file is discovered and `MYSQL_PROFILES_FILE` is unset, existing environment-based configuration still
+works; `profile` is optional and the connection is called `default`. Startup no
+longer probes the database, so an unavailable database does not delay MCP discovery.
+One configured entry means one process per client connection; if a desktop client
+opens two connections, it can still launch two processes.
+
+### Optional secrets in `.env` (backward compatible)
+
+Existing profiles with a literal `MYSQL_PASSWORD` or `SAFETY_KEY` keep working.
+To separate secrets, replace the literal with a variable reference:
+
+```json
+{
+  "profiles": {
+    "sales": {
+      "MYSQL_HOST": "localhost",
+      "MYSQL_USER": "sales_app",
+      "MYSQL_DATABASE": "sales",
+      "MYSQL_PASSWORD_ENV": "MYSQL_SALES_PASSWORD",
+      "SAFETY_KEY_ENV": "MYSQL_SALES_SAFETY_KEY"
+    }
+  }
+}
+```
+
+The corresponding `.env` contains:
+
+```dotenv
+MYSQL_SALES_PASSWORD='your-password'
+MYSQL_SALES_SAFETY_KEY='your-confirmation-key'
+```
+
+Only `MYSQL_PASSWORD_ENV` and `SAFETY_KEY_ENV` are secret references. Do not set
+both a literal and its `_ENV` reference in the same profile. A missing referenced
+variable is a configuration error; an explicitly empty variable remains empty.
+The server does not guess or reuse another profile's credentials.
+
+`.env` search order (first existing file wins; files are not merged):
+
+1. MCP installation root, alongside the preferred `mysql-profiles.json`.
+2. Directory of `MYSQL_PROFILES_FILE`, if explicitly configured.
+3. `%APPDATA%/Claude/.env` on Windows.
+4. Working-directory `.env`, for older installations.
+
+Existing process variables take precedence, including explicit empty values.
+The parser accepts `KEY=value`, optional `export`, single/double quotes, blank
+lines and comments. An unquoted `#` starts a comment only at the start of the value
+or after whitespace. Values are single-line and literal: no interpolation,
+escape decoding or shell execution. Use the other quote style if a value contains
+a quote. Invalid syntax reports a line number without printing the secret value.
+
+Loading is idempotent: it does not rewrite either file or override already-set
+variables. Without a discovered profiles file, the legacy `MYSQL_HOST`,
+`MYSQL_USER`, `MYSQL_PASSWORD`, etc. configuration still works, including `.env`.
+An explicitly configured but missing profiles file is an error, as before.
+
+`.gitignore` excludes `.env` and `.env.*` (except `.env.example`); this prevents
+accidental commits, not AI access. Enforce read restrictions in the agent's file
+and terminal tools separately. The MCP itself must retain access to load secrets.
 
 ## Security model
 

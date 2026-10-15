@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "sales": {
+      "MYSQL_HOST": "localhost",
+      "MYSQL_PORT": "3306",
+      "MYSQL_USER": "sales_app",
+      "MYSQL_DATABASE": "sales",
+      "MYSQL_PASSWORD_ENV": "MYSQL_SALES_PASSWORD",
+      "SAFETY_KEY_ENV": "MYSQL_SALES_SAFETY_KEY",
+      "MAX_SAFE_ROWS": "100",
+      "ALLOW_DDL": "false"
+    }
+  }
+}

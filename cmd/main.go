@@ -11,13 +11,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-
-	mysql "mcp-gp-mysql/internal"
 )
 
 func main() {
 	// Load environment variables from .env if not already set
-	loadEnvFile()
+	if err := loadEnvFile(); err != nil {
+		log.Printf("Error al cargar .env: %v", err)
+		return
+	}
 
 	// Setup logging and ensure file is closed on exit
 	if logFile := setupLogging(); logFile != nil {
@@ -30,17 +31,19 @@ func main() {
 	config := getConfiguration()
 	log.Printf("Configuration: %+v", config)
 
-	// Create MySQL client
-	client := mysql.NewClient()
-	log.Println("MySQL client created")
-
-	// Test connection
-	if err := testConnection(client); err != nil {
-		log.Printf("WARNING: Cannot connect to MySQL: %v", err)
-		log.Println("Continuing... Tools will fail until properly configured")
-	} else {
-		log.Println("MySQL connection successful")
+	// Load configuration without connecting: databases are opened on first use.
+	profilesPath, err := discoverProfiles()
+	if err != nil {
+		log.Printf("Error al localizar perfiles: %v", err)
+		return
 	}
+	log.Printf("Archivo de perfiles: %s", profilesPath)
+	client, err := loadProfiles(profilesPath)
+	if err != nil {
+		log.Printf("Error al cargar perfiles: %v", err)
+		return
+	}
+	defer client.close()
 
 	log.Println("Starting message processing...")
 
@@ -104,43 +107,6 @@ func main() {
 	}
 
 	log.Println("=== Server terminated ===")
-}
-
-// loadEnvFile loads environment variables from .env only if not already set
-func loadEnvFile() {
-	// Check if critical variables are already set
-	if os.Getenv("MYSQL_HOST") != "" && os.Getenv("MYSQL_USER") != "" {
-		log.Println("Environment variables already set, skipping .env")
-		return
-	}
-
-	file, err := os.Open(".env")
-	if err != nil {
-		log.Printf(".env file not found: %v", err)
-		return
-	}
-	defer file.Close()
-
-	log.Println("Loading configuration from .env")
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-
-		parts := strings.SplitN(line, "=", 2)
-		if len(parts) == 2 {
-			key := strings.TrimSpace(parts[0])
-			value := strings.TrimSpace(parts[1])
-
-			// Only set if not already defined
-			if os.Getenv(key) == "" {
-				os.Setenv(key, value)
-				log.Printf("Loaded from .env: %s", key)
-			}
-		}
-	}
 }
 
 func setupLogging() *os.File {
@@ -231,9 +197,4 @@ func getConfiguration() map[string]string {
 		"LOG_PATH":       os.Getenv("LOG_PATH"),
 		"MAX_SAFE_ROWS":  os.Getenv("MAX_SAFE_ROWS"),
 	}
-}
-
-func testConnection(client *mysql.Client) error {
-	_, err := client.ListTablesSimple()
-	return err
 }

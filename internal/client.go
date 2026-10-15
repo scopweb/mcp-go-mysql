@@ -57,6 +57,7 @@ type DatabaseConfig struct {
 	Database string
 	Timeout  time.Duration
 	DBType   DatabaseType // Explicit database type (mysql or mariadb)
+	UseTLS   bool
 }
 
 // QueryResult holds the result of a database query (rows + metadata).
@@ -209,8 +210,26 @@ func containsVerb(verb string, list []string) bool {
 
 // NewClient creates a new MySQL client with security defaults
 func NewClient() *Client {
-	// Get database type from environment (default: MariaDB)
-	dbType := GetDBTypeFromEnv()
+	return NewClientWithEnv(os.Getenv)
+}
+
+// NewClientWithEnv snapshots one profile without changing the process environment.
+// The returned client is used serially by the stdio dispatcher.
+func NewClientWithEnv(getenv func(string) string) *Client {
+	getEnvOrDefault := func(key, fallback string) string {
+		if value := getenv(key); value != "" {
+			return value
+		}
+		return fallback
+	}
+	getEnvIntOrDefault := func(key string, fallback int) int {
+		value, err := strconv.Atoi(getenv(key))
+		if err != nil {
+			return fallback
+		}
+		return value
+	}
+	dbType := GetDBCompatibilityConfig(getenv("DB_TYPE")).Type
 	compatConfig := GetDBCompatibilityConfig(string(dbType))
 
 	config := &DatabaseConfig{
@@ -221,6 +240,7 @@ func NewClient() *Client {
 		Database: getEnvOrDefault("MYSQL_DATABASE", ""),
 		Timeout:  30 * time.Second,
 		DBType:   dbType,
+		UseTLS:   getenv("DB_USE_TLS") == "true",
 	}
 
 	// Security configuration. When SAFETY_KEY is not set we do NOT fall back
@@ -228,7 +248,7 @@ func NewClient() *Client {
 	// reads the repo confirm large writes. Instead we generate a random,
 	// ephemeral key: the large-write confirmation gate stays effectively closed
 	// until the operator sets SAFETY_KEY explicitly.
-	safetyKey := os.Getenv("SAFETY_KEY")
+	safetyKey := getenv("SAFETY_KEY")
 	if safetyKey == "" {
 		safetyKey = generateEphemeralKey()
 		log.Printf("WARNING: SAFETY_KEY no definido. Se generó una clave efímera aleatoria; " +
@@ -238,8 +258,8 @@ func NewClient() *Client {
 	securityConfig := &SecurityConfig{
 		SafetyKey:      safetyKey,
 		MaxSafeRows:    getEnvIntOrDefault("MAX_SAFE_ROWS", 100),
-		AllowedTables:  parseAllowedTables(os.Getenv("ALLOWED_TABLES")),
-		BlockDDL:       os.Getenv("ALLOW_DDL") != "true",
+		AllowedTables:  parseAllowedTables(getenv("ALLOWED_TABLES")),
+		BlockDDL:       getenv("ALLOW_DDL") != "true",
 		RequireConfirm: true,
 	}
 
@@ -267,12 +287,12 @@ func (c *Client) Connect() error {
 	}
 
 	// Use database-specific DSN generation
-	dsn := GetDSNByType(c.config.DBType,
+	dsn := getDSNByType(c.config.DBType,
 		c.config.User,
 		c.config.Password,
 		c.config.Host,
 		c.config.Port,
-		c.config.Database)
+		c.config.Database, c.config.UseTLS)
 
 	// Add timeout parameters
 	if !strings.Contains(dsn, "?") {

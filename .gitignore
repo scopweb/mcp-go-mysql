@@ -8,6 +8,9 @@ mysql-go-mcp
 
 # Variables de entorno
 .env
+.env.*
+!.env.example
+/mysql-profiles.json
 
 # Logs
 *.log

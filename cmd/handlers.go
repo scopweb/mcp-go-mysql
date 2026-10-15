@@ -2,11 +2,9 @@ package main
 
 import (
 	"log"
-
-	mysql "mcp-gp-mysql/internal"
 )
 
-func handleMessage(client *mysql.Client, msg *MCPMessage) *MCPMessage {
+func handleMessage(client *profileClients, msg *MCPMessage) *MCPMessage {
 	log.Printf("Handling method: %s", msg.Method)
 
 	switch msg.Method {
@@ -43,7 +41,7 @@ func handleMessage(client *mysql.Client, msg *MCPMessage) *MCPMessage {
 					"name":    ServerName,
 					"version": Version,
 				},
-				"instructions": "MySQL/MariaDB MCP server. Available tools:\n" +
+				"instructions": "MySQL/MariaDB MCP server. Use profiles to list connection names. Pass profile on every database call in multi-profile mode; there is no active-profile switch. Available tools:\n" +
 					"- query: Execute read-only SELECT, WITH (CTE), and SHOW queries\n" +
 					"- execute: Run INSERT/UPDATE/DELETE statements inside a transaction (operations affecting more than MAX_SAFE_ROWS rows require confirm_key; without it the changes are rolled back)\n" +
 					"- tables: List all tables with metadata (type, engine, row count)\n" +
@@ -80,7 +78,7 @@ func handleMessage(client *mysql.Client, msg *MCPMessage) *MCPMessage {
 			JSONRpc: JSONRPCVer,
 			ID:      msg.ID,
 			Result: map[string]interface{}{
-				"tools": getToolsList(),
+				"tools": client.tools(),
 			},
 		}
 
@@ -105,7 +103,7 @@ func handleMessage(client *mysql.Client, msg *MCPMessage) *MCPMessage {
 	}
 }
 
-func handleToolCall(client *mysql.Client, msg *MCPMessage) *MCPMessage {
+func handleToolCall(client *profileClients, msg *MCPMessage) *MCPMessage {
 	params, ok := msg.Params.(map[string]interface{})
 	if !ok {
 		log.Printf("Invalid params: %+v", msg.Params)
@@ -138,7 +136,7 @@ func handleToolCall(client *mysql.Client, msg *MCPMessage) *MCPMessage {
 	}
 	log.Printf("Executing tool: %s with args: %+v", toolName, arguments)
 
-	result, err := callClientMethod(client, toolName, arguments)
+	result, err := client.call(toolName, arguments)
 
 	if err != nil {
 		log.Printf("Error in %s: %v", toolName, err)

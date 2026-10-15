@@ -111,6 +111,10 @@ func DetectDatabaseType(db *sql.DB) (DatabaseType, string, error) {
 
 // GetDSNByType builds a DSN string appropriate for the database type
 func GetDSNByType(dbType DatabaseType, user, password, host, port, database string) string {
+	return getDSNByType(dbType, user, password, host, port, database, os.Getenv("DB_USE_TLS") == "true")
+}
+
+func getDSNByType(dbType DatabaseType, user, password, host, port, database string, useTLS bool) string {
 	baseDSN := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s",
 		user, password, host, port, database)
 
@@ -122,7 +126,7 @@ func GetDSNByType(dbType DatabaseType, user, password, host, port, database stri
 	}
 
 	// Add TLS/SSL option if needed
-	if os.Getenv("DB_USE_TLS") == "true" {
+	if useTLS {
 		params = append(params, "tls=true")
 	}
 
