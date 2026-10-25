@@ -85,7 +85,7 @@ Run aggregations, counts, and filtered queries. Sample tables to understand data
 |--------|--------|
 | Version | **v3.0.0** |
 | Known vulnerabilities | **0** |
-| Go version | **1.27.1** |
+| Go version | **1.27.2** |
 | License | MIT |
 
 ## Next Steps

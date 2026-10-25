@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Raised the minimum Go version from `1.27.1` to `1.27.2` and synchronized development instructions and website requirements.
+
 ## [3.3.0] - 2026-10-15
 
 - Added optional `MYSQL_PASSWORD_ENV` and `SAFETY_KEY_ENV` references; literal profiles and legacy environment configuration remain supported.
