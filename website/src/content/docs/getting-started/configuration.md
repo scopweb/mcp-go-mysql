@@ -226,7 +226,7 @@ Here's a full example with **all available options**:
 | `MYSQL_USER` | **Yes** | - | Database username |
 | `MYSQL_PASSWORD` | **Yes** | - | Database password |
 | `MYSQL_DATABASE` | **Yes** | - | Default database to connect to |
-| `LOG_PATH` | No | `mysql-mcp.log` | Path for the log file |
+| `LOG_PATH` | No | `%LOCALAPPDATA%\mcp-go-mysql\logs\mysql-mcp.log` (`$XDG_STATE_HOME/mcp-go-mysql/mysql-mcp.log` elsewhere) | Path for the log file; used as given. `off` disables file logging |
 | `ALLOWED_TABLES` | No | *(all tables)* | Comma-separated whitelist of allowed tables |
 | `ALLOW_DDL` | No | `false` | Enable CREATE, DROP, ALTER operations |
 | `SAFETY_KEY` | No | `PRODUCTION_CONFIRMED_2025` | Confirmation key for bulk operations |
@@ -392,21 +392,24 @@ mysql -h localhost -u mcp_user -p your_database
 netstat -an | findstr 3306   # Windows
 netstat -an | grep 3306      # macOS/Linux
 
-# View MCP server logs
-type mysql-mcp.log           # Windows
-cat mysql-mcp.log            # macOS/Linux
+# View MCP server logs (default location when LOG_PATH is not set)
+type %LOCALAPPDATA%\mcp-go-mysql\logs\mysql-mcp.log   # Windows
+cat ~/.local/state/mcp-go-mysql/mysql-mcp.log         # macOS/Linux
 ```
 
 ### Log Analysis
 
-If issues persist, check the log file at the path specified in `LOG_PATH`:
+If issues persist, check the log file at the path specified in `LOG_PATH`. Without
+`LOG_PATH` the server writes to a fixed per-user folder, never to the client's
+working directory, so the log does not spread across projects. The file is
+rotated to `mysql-mcp.log.1` when it passes 10 MiB.
 
 ```bash
 # View recent log entries
-tail -f mysql-mcp.log
+tail -f "$LOG_PATH"
 
 # Search for errors
-grep -i error mysql-mcp.log
+grep -i error "$LOG_PATH"
 ```
 
 :::tip

@@ -226,7 +226,7 @@ Aquí tienes un ejemplo completo con **todas las opciones disponibles**:
 | `MYSQL_USER` | **Sí** | - | Nombre de usuario de la base de datos |
 | `MYSQL_PASSWORD` | **Sí** | - | Contraseña de la base de datos |
 | `MYSQL_DATABASE` | **Sí** | - | Base de datos por defecto a conectar |
-| `LOG_PATH` | No | `mysql-mcp.log` | Ruta para el archivo de logs |
+| `LOG_PATH` | No | `%LOCALAPPDATA%\mcp-go-mysql\logs\mysql-mcp.log` (`$XDG_STATE_HOME/mcp-go-mysql/mysql-mcp.log` en el resto de sistemas) | Ruta del archivo de logs; se usa tal cual. `off` desactiva el log en fichero |
 | `ALLOWED_TABLES` | No | *(todas)* | Lista de tablas permitidas separadas por coma |
 | `ALLOW_DDL` | No | `false` | Habilitar operaciones CREATE, DROP, ALTER |
 | `SAFETY_KEY` | No | `PRODUCTION_CONFIRMED_2025` | Clave de confirmación para operaciones masivas |
@@ -392,21 +392,24 @@ mysql -h localhost -u mcp_user -p tu_base_datos
 netstat -an | findstr 3306   # Windows
 netstat -an | grep 3306      # macOS/Linux
 
-# Ver logs del servidor MCP
-type mysql-mcp.log           # Windows
-cat mysql-mcp.log            # macOS/Linux
+# Ver logs del servidor MCP (ubicación por defecto si no se define LOG_PATH)
+type %LOCALAPPDATA%\mcp-go-mysql\logs\mysql-mcp.log   # Windows
+cat ~/.local/state/mcp-go-mysql/mysql-mcp.log         # macOS/Linux
 ```
 
 ### Análisis de Logs
 
-Si los problemas persisten, revisa el archivo de log en la ruta especificada en `LOG_PATH`:
+Si los problemas persisten, revisa el archivo de log en la ruta especificada en `LOG_PATH`.
+Sin `LOG_PATH` el servidor escribe en una carpeta fija por usuario, nunca en el
+directorio de trabajo del cliente, así el log no se reparte entre proyectos. El
+fichero se rota a `mysql-mcp.log.1` al superar 10 MiB.
 
 ```bash
 # Ver últimas entradas del log
-tail -f mysql-mcp.log
+tail -f "$LOG_PATH"
 
 # Buscar errores
-grep -i error mysql-mcp.log
+grep -i error "$LOG_PATH"
 ```
 
 :::tip

@@ -147,7 +147,7 @@ govulncheck ./...
 | `MYSQL_USER` | Yes | | Dedicated low-privilege user |
 | `MYSQL_PASSWORD` | Yes | | |
 | `MYSQL_DATABASE` | Yes | | Default DB |
-| `LOG_PATH` | No | (none) | If set, detailed logs go here |
+| `LOG_PATH` | No | `%LOCALAPPDATA%\mcp-go-mysql\logs\mysql-mcp.log` | Log file; used as given. `off` disables file logging (stderr only). Never the working directory |
 | `ALLOWED_TABLES` | No | (all) | Whitelist for identifier-based tools (describe/count/sample/indexes); NOT enforced for raw-SQL tools (query/execute/explain) |
 | `ALLOW_DDL` | No | false | Set to "true" to allow CREATE/DROP/ALTER etc. |
 | `SAFETY_KEY` | No | random per start | For >MAX_SAFE_ROWS writes; no hardcoded default, set your own |

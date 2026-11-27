@@ -36,9 +36,10 @@ Configure one Claude Desktop entry:
 {
   "mcpServers": {
     "mysql": {
-      "command": "C:\\MCPs\\clone\\mcp-go-mysql\\dist\\mysql-mcp-3.3.0.exe",
+      "command": "C:\\MCPs\\clone\\mcp-go-mysql\\dist\\mysql-mcp-3.4.0.exe",
       "env": {
-        "MYSQL_PROFILES_FILE": "C:\\Users\\DAVID\\AppData\\Roaming\\Claude\\mysql-profiles.json"
+        "MYSQL_PROFILES_FILE": "C:\\Users\\DAVID\\AppData\\Roaming\\Claude\\mysql-profiles.json",
+        "LOG_PATH": "C:\\Users\\DAVID\\AppData\\Local\\mcp-go-mysql\\logs\\mysql-mcp.log"
       }
     }
   }
@@ -224,7 +225,7 @@ Desktop config.
 | `MYSQL_USER`      | yes      | —                             | The dedicated user, not root.             |
 | `MYSQL_PASSWORD`  | yes      | —                             |                                           |
 | `MYSQL_DATABASE`  | yes      | —                             | Default schema.                           |
-| `LOG_PATH`        | no       | `mysql-mcp.log`               | Confined to cwd, temp, or `/var/log`.     |
+| `LOG_PATH`        | no       | `%LOCALAPPDATA%\mcp-go-mysql\logs\mysql-mcp.log` | Used as given; the folder is created. `off` disables file logging (stderr only). |
 | `ALLOWED_TABLES`  | no       | empty (= all tables allowed)  | Whitelist for the identifier-based tools (`describe`, `count`, `sample`, `indexes`). See note below. |
 | `ALLOW_DDL`       | no       | `false`                       | `true` lets DDL through the classifier.   |
 | `SAFETY_KEY`      | no       | random per start              | Required for >`MAX_SAFE_ROWS` writes. See note below. |
@@ -402,8 +403,12 @@ website/                 Documentation site (Astro Starlight)
 | `multiple statements are not allowed`  | Split your call into separate `query`/`execute` runs. |
 | `operation affects N rows (>M)`        | Pass `confirm_key` matching `SAFETY_KEY`. Without it the transaction is rolled back and no changes are committed. |
 
-Logs go to `LOG_PATH` (default `mysql-mcp.log` in cwd). `tail -f` it while
-debugging.
+Logs go to `LOG_PATH`. Without it the server writes to a fixed per-user folder
+(`%LOCALAPPDATA%\mcp-go-mysql\logs\mysql-mcp.log` on Windows,
+`$XDG_STATE_HOME/mcp-go-mysql/mysql-mcp.log` elsewhere) — never in the client's
+working directory, so launching the server from different projects does not
+scatter log files across the disk. The file is rotated to `mysql-mcp.log.1` when
+it passes 10 MiB. Set `LOG_PATH=off` to log to stderr only.
 
 ## License
 

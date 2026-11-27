@@ -7,9 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-11-27
+
 ### Changed
 
 - Raised the minimum Go version from `1.27.1` to `1.27.2` and synchronized development instructions and website requirements.
+
+### Fixed
+
+- `LOG_PATH` is used as given and its folder is created. It was confined to cwd/temp and silently fell back to `mysql-mcp.log` in the client's working directory (the project folder), so an absolute path such as `C:\temp\mcp-proxy-logs\mysql-mcp.log` was ignored. Removed `validateLogPath`, a leftover path validator (see CLAUDE.md "Do Not").
+- The log file no longer lands in the client's working directory. Without `LOG_PATH` it is written to a fixed per-user folder (`%LOCALAPPDATA%\mcp-go-mysql\logs\mysql-mcp.log` on Windows, `$XDG_STATE_HOME/mcp-go-mysql/mysql-mcp.log` on other systems). Previously the default was `mysql-mcp.log` in the working directory, so every project that launched the server left its own copy behind (one per repo, scattered across the disk).
+
+### Added
+
+- `LOG_PATH=off` (also `none`, `stderr`, `-`) disables file logging and sends the log to stderr.
+- The log file is rotated to `mysql-mcp.log.1` when it grows past 10 MiB, so a long-lived server cannot fill the disk.
+- `build.bat` compiles the server to `dist\mysql-mcp-<version>.exe` (and refreshes the `dist\mysql-mcp.exe` alias) after running `go vet` and `go test`. The version is read from `cmd/version.go`.
 
 ## [3.3.0] - 2026-10-15
 

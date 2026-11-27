@@ -109,14 +109,85 @@ func main() {
 	log.Println("=== Server terminated ===")
 }
 
+// maxLogBytes is the size at which the log file is rotated. One backup is kept.
+// It is a variable so tests can lower it.
+var maxLogBytes int64 = 10 << 20 // 10 MiB
+
+// defaultLogPath is the log file used when LOG_PATH is not set: a fixed
+// per-user folder, never the client's working directory. Otherwise every
+// project that launches the server leaves its own mysql-mcp.log behind.
+func defaultLogPath() string {
+	dir := ""
+	switch runtime.GOOS {
+	case "windows":
+		if base := os.Getenv("LOCALAPPDATA"); base != "" {
+			dir = filepath.Join(base, "mcp-go-mysql", "logs")
+		}
+	default:
+		if base := os.Getenv("XDG_STATE_HOME"); base != "" {
+			dir = filepath.Join(base, "mcp-go-mysql")
+		} else if home, err := os.UserHomeDir(); err == nil {
+			dir = filepath.Join(home, ".local", "state", "mcp-go-mysql")
+		}
+	}
+	if dir == "" {
+		if cache, err := os.UserCacheDir(); err == nil {
+			dir = filepath.Join(cache, "mcp-go-mysql")
+		} else {
+			dir = filepath.Join(os.TempDir(), "mcp-go-mysql")
+		}
+	}
+	return filepath.Join(dir, "mysql-mcp.log")
+}
+
+// logDestination resolves LOG_PATH into the log file to use. An empty value
+// means the per-user default; "off" (or "none"/"stderr"/"-") disables file
+// logging and sends the log to stderr instead.
+func logDestination(logPath string) (string, bool) {
+	value := strings.TrimSpace(logPath)
+	switch strings.ToLower(value) {
+	case "":
+		return defaultLogPath(), true
+	case "off", "none", "stderr", "-":
+		return "", false
+	default:
+		return value, true
+	}
+}
+
+// rotateLogFile keeps the log bounded: when it grows past maxLogBytes the
+// previous file is moved aside as <name>.1 and a fresh one is started.
+func rotateLogFile(logPath string) error {
+	info, err := os.Stat(logPath)
+	if err != nil {
+		return err
+	}
+	if info.Size() < maxLogBytes {
+		return nil
+	}
+	backup := logPath + ".1"
+	_ = os.Remove(backup)
+	return os.Rename(logPath, backup)
+}
+
+// setupLogging writes to LOG_PATH as given (absolute, or relative to the
+// working directory). The operator sets it on the MCP entry, so it is not
+// confined. Without LOG_PATH the log goes to the per-user default folder.
 func setupLogging() *os.File {
-	logPath := os.Getenv("LOG_PATH")
-	if logPath == "" {
-		logPath = "mysql-mcp.log"
+	logPath, toFile := logDestination(os.Getenv("LOG_PATH"))
+	if !toFile {
+		log.SetOutput(os.Stderr)
+		log.SetFlags(log.LstdFlags | log.Lshortfile)
+		log.Println("File logging disabled (LOG_PATH): logging to stderr")
+		return nil
 	}
 
-	// Validate and sanitize path to prevent path traversal
-	logPath = validateLogPath(logPath)
+	// If the folder cannot be created, OpenFile below reports the error
+	_ = os.MkdirAll(filepath.Dir(logPath), 0700)
+
+	if err := rotateLogFile(logPath); err != nil && !os.IsNotExist(err) {
+		log.Printf("Could not rotate log file: %v", err)
+	}
 
 	// Restrictive permissions: 0600 = rw------- (owner only)
 	// On Windows: 0600 is ignored, OS handles ACLs
@@ -133,58 +204,6 @@ func setupLogging() *os.File {
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
 	log.Printf("Logging started: %s (permissions: %o)", logPath, fileMode)
 	return logFile
-}
-
-// validateLogPath keeps LOG_PATH inside the working directory, the system
-// temp directory, or /var/log. The operator controls the process; this only
-// stops a mistaken path from writing the log somewhere unexpected.
-func validateLogPath(logPath string) string {
-	// Obtener ruta absoluta
-	absPath, err := filepath.Abs(logPath)
-	if err != nil {
-		// Si falla, usar ruta por defecto
-		absPath = "mysql-mcp.log"
-	}
-
-	// Limpiar la ruta (remove .., etc)
-	cleanPath := filepath.Clean(absPath)
-
-	// Validar que no intente salir del directorio actual
-	// Permitir solo rutas que comiencen con:
-	// 1. Directorio actual
-	// 2. Directorio temp del sistema
-	// 3. Directorio de logs estándar
-	currentDir, _ := os.Getwd()
-	allowedDirs := []string{
-		currentDir,
-		os.TempDir(),
-	}
-
-	// En Unix/Linux, también permitir /var/log
-	if runtime.GOOS != "windows" {
-		allowedDirs = append(allowedDirs, "/var/log")
-	}
-
-	// Validar que la ruta esté dentro de directorios permitidos
-	isAllowed := false
-	for _, allowed := range allowedDirs {
-		allowedAbs, err := filepath.Abs(allowed)
-		if err == nil {
-			allowedAbs = filepath.Clean(allowedAbs)
-			// Verificar si cleanPath está dentro de allowedAbs o es el mismo
-			if cleanPath == allowedAbs || strings.HasPrefix(cleanPath, allowedAbs+string(filepath.Separator)) {
-				isAllowed = true
-				break
-			}
-		}
-	}
-
-	if !isAllowed {
-		log.Printf("log path outside allowed directories: %s; using default", logPath)
-		return "mysql-mcp.log"
-	}
-
-	return cleanPath
 }
 
 func getConfiguration() map[string]string {

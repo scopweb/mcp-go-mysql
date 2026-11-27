@@ -100,7 +100,7 @@ Each of these was tried and removed. Documenting why so it doesn't come back.
 | `MYSQL_USER` | (required) | Database user. Not root. |
 | `MYSQL_PASSWORD` | (required) | Database password. |
 | `MYSQL_DATABASE` | (required) | Default schema. |
-| `LOG_PATH` | `mysql-mcp.log` | Confined to cwd, temp, or `/var/log`. |
+| `LOG_PATH` | `%LOCALAPPDATA%\mcp-go-mysql\logs\mysql-mcp.log` (`$XDG_STATE_HOME/mcp-go-mysql/mysql-mcp.log` elsewhere) | Used as given (absolute or relative to cwd); the folder is created. Operator-set on the MCP entry, so not confined. `off` disables file logging. |
 | `ALLOWED_TABLES` | empty | Whitelist for the identifier-based tools (`describe`, `count`, `sample`, `indexes`). Not enforced for the raw-SQL tools (`query`, `execute`, `explain`) — use MySQL `GRANT`s to limit data access. |
 | `ALLOW_DDL` | `false` | `true` lets DDL through the classifier. |
 | `SAFETY_KEY` | random per start | Required for >`MAX_SAFE_ROWS` writes. No hardcoded default; set your own. |
@@ -108,7 +108,8 @@ Each of these was tried and removed. Documenting why so it doesn't come back.
 
 ## Auditing
 
-The MCP logs every operation to `LOG_PATH` (default `mysql-mcp.log`):
+The MCP logs every operation to `LOG_PATH` (default: a fixed per-user folder, never
+the client's working directory; the file is rotated at 10 MiB):
 
 - Timestamp
 - User and database

@@ -172,7 +172,7 @@ See `SECURITY.md` for the full table. Quick summary:
 
 - Connection: `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`.
 - Behaviour: `ALLOW_DDL`, `SAFETY_KEY`, `MAX_SAFE_ROWS`, `ALLOWED_TABLES`.
-- Operations: `LOG_PATH`.
+- Operations: `LOG_PATH` (default: fixed per-user folder, not the working directory).
 
 ## Performance
 
