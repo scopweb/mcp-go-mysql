@@ -1,7 +1,7 @@
 # mcp-go-mysql
 
 A Model Context Protocol (MCP) server for MySQL and MariaDB, written in Go.
-Current release: **3.3.0**. Lets Claude Desktop (or any MCP client) explore and
+Current release: **3.5.0**. Lets Claude Desktop (or any MCP client) explore and
 modify a database through a small, well-defined set of tools.
 
 ## Multiple connection profiles (one MCP entry)
@@ -38,8 +38,8 @@ Configure one Claude Desktop entry:
     "mysql": {
       "command": "C:\\MCPs\\clone\\mcp-go-mysql\\dist\\mysql-mcp-3.4.0.exe",
       "env": {
-        "MYSQL_PROFILES_FILE": "C:\\Users\\DAVID\\AppData\\Roaming\\Claude\\mysql-profiles.json",
-        "LOG_PATH": "C:\\Users\\DAVID\\AppData\\Local\\mcp-go-mysql\\logs\\mysql-mcp.log"
+        "MYSQL_PROFILES_FILE": "C:\\Users\\YourUser\\AppData\\Roaming\\Claude\\mysql-profiles.json",
+        "LOG_PATH": "C:\\Users\\YourUser\\AppData\\Local\\mcp-go-mysql\\logs\\mysql-mcp.log"
       }
     }
   }
