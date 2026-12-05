@@ -3,7 +3,7 @@ package main
 // Version is the server release reported in initialize.
 // ServerName is the MCP server name. JSONRPCVer is the JSON-RPC version.
 const (
-	Version    = "3.4.0"
+	Version    = "3.5.0"
 	ServerName = "mysql-mcp-advanced"
 	JSONRPCVer = "2.0"
 )

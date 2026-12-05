@@ -162,7 +162,7 @@ func getToolsList() []ToolDefinition {
 }
 
 // callClientMethod routes tool calls to the appropriate client method
-func callClientMethod(client *mysql.Client, toolName string, args map[string]interface{}) (string, error) {
+func callClientMethod(client *mysql.Client, toolName string, args map[string]interface{}) (toolResult, error) {
 	switch toolName {
 	case "query":
 		return handleQuery(client, args)
@@ -185,55 +185,55 @@ func callClientMethod(client *mysql.Client, toolName string, args map[string]int
 	case "database_info":
 		return handleDatabaseInfo(client)
 	default:
-		return "", fmt.Errorf("unknown tool: %s", toolName)
+		return toolResult{}, fmt.Errorf("unknown tool: %s", toolName)
 	}
 }
 
 // handleQuery executes a SELECT query
-func handleQuery(client *mysql.Client, args map[string]interface{}) (string, error) {
+func handleQuery(client *mysql.Client, args map[string]interface{}) (toolResult, error) {
 	sql, err := getStringArg(args, "sql")
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	if !isReadOnlyQuery(sql) {
-		return "", fmt.Errorf("only SELECT, WITH (CTE), and SHOW queries are allowed. Use 'execute' for modifications")
+		return toolResult{}, fmt.Errorf("only SELECT, WITH (CTE), and SHOW queries are allowed. Use 'execute' for modifications")
 	}
 
 	result, err := client.Query(sql)
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
-	return formatQueryResult(result), nil
+	return toolResult{Text: formatQueryResult(result), Data: result}, nil
 }
 
 // handleExecute runs INSERT, UPDATE, DELETE queries
-func handleExecute(client *mysql.Client, args map[string]interface{}) (string, error) {
+func handleExecute(client *mysql.Client, args map[string]interface{}) (toolResult, error) {
 	sql, err := getStringArg(args, "sql")
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	confirmKey := getOptionalString(args, "confirm_key", "")
 
 	result, err := client.Execute(sql, confirmKey)
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
-	return result.Message, nil
+	return toolResult{Text: result.Message, Data: result}, nil
 }
 
 // handleTables lists all tables
-func handleTables(client *mysql.Client) (string, error) {
+func handleTables(client *mysql.Client) (toolResult, error) {
 	tables, err := client.ListTables()
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	if len(tables) == 0 {
-		return "No tables found in the database.", nil
+		return toolResult{Text: "No tables found in the database.", Data: tables}, nil
 	}
 
 	var sb strings.Builder
@@ -247,23 +247,23 @@ func handleTables(client *mysql.Client) (string, error) {
 		}
 	}
 
-	return sb.String(), nil
+	return toolResult{Text: sb.String(), Data: tables}, nil
 }
 
 // handleDescribe shows table structure
-func handleDescribe(client *mysql.Client, args map[string]interface{}) (string, error) {
+func handleDescribe(client *mysql.Client, args map[string]interface{}) (toolResult, error) {
 	table, err := getStringArg(args, "table")
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	columns, err := client.DescribeTable(table)
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	if len(columns) == 0 {
-		return fmt.Sprintf("Table '%s' not found or has no columns.", table), nil
+		return toolResult{Text: fmt.Sprintf("Table '%s' not found or has no columns.", table)}, nil
 	}
 
 	var sb strings.Builder
@@ -285,11 +285,11 @@ func handleDescribe(client *mysql.Client, args map[string]interface{}) (string, 
 		}
 	}
 
-	return sb.String(), nil
+	return toolResult{Text: sb.String(), Data: columns}, nil
 }
 
 // handleViews lists all views
-func handleViews(client *mysql.Client) (string, error) {
+func handleViews(client *mysql.Client) (toolResult, error) {
 	result, err := client.Query(`
 		SELECT TABLE_NAME as view_name, VIEW_DEFINITION as definition
 		FROM INFORMATION_SCHEMA.VIEWS
@@ -297,26 +297,26 @@ func handleViews(client *mysql.Client) (string, error) {
 		ORDER BY TABLE_NAME
 	`)
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	if result.RowCount == 0 {
-		return "No views found in the database.", nil
+		return toolResult{Text: "No views found in the database."}, nil
 	}
 
-	return formatQueryResult(result), nil
+	return toolResult{Text: formatQueryResult(result), Data: result}, nil
 }
 
 // handleIndexes shows indexes for a table
-func handleIndexes(client *mysql.Client, args map[string]interface{}) (string, error) {
+func handleIndexes(client *mysql.Client, args map[string]interface{}) (toolResult, error) {
 	table, err := getStringArg(args, "table")
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	// Enforce the ALLOWED_TABLES whitelist consistently with 'describe'.
 	if err := client.ValidateTableAccess(table); err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	// Use prepared statement for safety
@@ -332,99 +332,99 @@ func handleIndexes(client *mysql.Client, args map[string]interface{}) (string, e
 		ORDER BY INDEX_NAME, SEQ_IN_INDEX
 	`, table)
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	if result.RowCount == 0 {
-		return fmt.Sprintf("No indexes found for table '%s'.", table), nil
+		return toolResult{Text: fmt.Sprintf("No indexes found for table '%s'.", table)}, nil
 	}
 
-	return formatQueryResult(result), nil
+	return toolResult{Text: formatQueryResult(result), Data: result}, nil
 }
 
 // handleExplain explains query execution plan
-func handleExplain(client *mysql.Client, args map[string]interface{}) (string, error) {
+func handleExplain(client *mysql.Client, args map[string]interface{}) (toolResult, error) {
 	sql, err := getStringArg(args, "sql")
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	if !isSelectOnly(sql) {
-		return "", fmt.Errorf("EXPLAIN only supports SELECT queries")
+		return toolResult{}, fmt.Errorf("EXPLAIN only supports SELECT queries")
 	}
 
 	result, err := client.Query("EXPLAIN " + sql)
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
-	return formatQueryResult(result), nil
+	return toolResult{Text: formatQueryResult(result), Data: result}, nil
 }
 
 // handleCount counts rows in a table.
 // Filtered counts (with WHERE) intentionally go through the 'query' tool
 // instead, so the user-provided WHERE goes through ValidateQuery and the
 // stacked-statement detector like any other SELECT.
-func handleCount(client *mysql.Client, args map[string]interface{}) (string, error) {
+func handleCount(client *mysql.Client, args map[string]interface{}) (toolResult, error) {
 	table, err := getStringArg(args, "table")
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	// Enforce the ALLOWED_TABLES whitelist consistently with 'describe'.
 	if err := client.ValidateTableAccess(table); err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	safeTable, err := sanitizeIdentifier(table)
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 	query := "SELECT COUNT(*) as count FROM " + safeTable
 
 	result, err := client.Query(query)
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	if result.RowCount > 0 && len(result.Rows) > 0 {
 		if count, ok := result.Rows[0]["count"]; ok {
-			return fmt.Sprintf("Count: %v rows", count), nil
+			return toolResult{Text: fmt.Sprintf("Count: %v rows", count), Data: map[string]any{"table": table, "count": count}}, nil
 		}
 	}
 
-	return "Count: 0 rows", nil
+	return toolResult{Text: "Count: 0 rows", Data: map[string]any{"table": table, "count": 0}}, nil
 }
 
 // handleSample gets sample rows from a table
-func handleSample(client *mysql.Client, args map[string]interface{}) (string, error) {
+func handleSample(client *mysql.Client, args map[string]interface{}) (toolResult, error) {
 	table, err := getStringArg(args, "table")
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	// Enforce the ALLOWED_TABLES whitelist consistently with 'describe'.
 	if err := client.ValidateTableAccess(table); err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	limit := getIntArgClamped(args, "limit", DefaultLimit, MinLimit, MaxSampleRows)
 
 	safeTable, err := sanitizeIdentifier(table)
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 	query := fmt.Sprintf("SELECT * FROM %s LIMIT %d", safeTable, limit)
 	result, err := client.Query(query)
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
-	return formatQueryResult(result), nil
+	return toolResult{Text: formatQueryResult(result), Data: result}, nil
 }
 
 // handleDatabaseInfo gets database connection info
-func handleDatabaseInfo(client *mysql.Client) (string, error) {
+func handleDatabaseInfo(client *mysql.Client) (toolResult, error) {
 	result, err := client.Query(`
 		SELECT
 			@@version as version,
@@ -435,11 +435,11 @@ func handleDatabaseInfo(client *mysql.Client) (string, error) {
 			@@port as port
 	`)
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 
 	if result.RowCount == 0 || len(result.Rows) == 0 {
-		return "Could not retrieve database information.", nil
+		return toolResult{Text: "Could not retrieve database information."}, nil
 	}
 
 	row := result.Rows[0]
@@ -452,7 +452,7 @@ func handleDatabaseInfo(client *mysql.Client) (string, error) {
 	sb.WriteString(fmt.Sprintf("• Host: %v\n", getMapValue(row, "hostname")))
 	sb.WriteString(fmt.Sprintf("• Port: %v\n", getMapValue(row, "port")))
 
-	return sb.String(), nil
+	return toolResult{Text: sb.String(), Data: row}, nil
 }
 
 // getMapValue safely retrieves a value from a map, returning "N/A" if not found

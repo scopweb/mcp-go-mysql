@@ -24,8 +24,8 @@ func TestProfilesRoutingAndDiscovery(t *testing.T) {
 	}
 	defer p.close()
 	names, err := p.call("profiles", nil)
-	if err != nil || names != `["a","b"]` {
-		t.Fatalf("discovery: %s, %v", names, err)
+	if err != nil || names.Text != `["a","b"]` {
+		t.Fatalf("discovery: %s, %v", names.Text, err)
 	}
 	if len(p.clients) != 0 {
 		t.Fatal("discovery opened clients")

@@ -93,7 +93,7 @@ func TestProfileSecretsBackwardCompatibility(t *testing.T) {
 			t.Fatal("incorrect secret resolution")
 		}
 		names, err := p.call("profiles", nil)
-		if err != nil || strings.Contains(names, "secret") || strings.Contains(names, "resolved-key") {
+		if err != nil || strings.Contains(names.Text, "secret") || strings.Contains(names.Text, "resolved-key") {
 			t.Fatal("discovery leaked secrets")
 		}
 		p.close()

@@ -203,6 +203,40 @@ grants are what stops them at the source.
 | `sample`        | First N rows of a table (default 10, max 100).                         |
 | `database_info` | Server version, current user, host, port, database.                    |
 
+### The common envelope
+
+Every tool response publishes the **common envelope** of 13 fields in
+`structuredContent`:
+
+| Field         | What it carries                                                     |
+|---------------|---------------------------------------------------------------------|
+| `success`     | whether the operation went through                                  |
+| `summary`     | **one line**: the first thing the agent reads                       |
+| `command`     | the tool that ran                                                   |
+| `path`        | empty: this server has no path of its own                           |
+| `exitCode`    | `0`: there is no process to exit                                    |
+| `durationMs`  | `0`: the server does not measure it                                 |
+| `timedOut`    | whether the statement hit the time limit                            |
+| `truncated`   | whether the answer was cut                                          |
+| `stdout`      | the literal text of the answer                                      |
+| `stderr`      | the literal error text, when the call failed                        |
+| `data`        | the structured payload: the rows, the table list, the column list    |
+| `errors`      | coded failures: `[{code, message}]`                                 |
+| `requestId`   | correlation with the server log (`req-<hex>`)                        |
+
+Two invariants a client can rely on: `success=true` means `errors` is empty, and
+`success=false` means there is at least one error with a `code` and a `message`.
+A failure the agent cannot explain is a failure it cannot fix.
+
+Error codes are stable: `invalid_arguments`, `read_only_violation`,
+`security_violation`, `table_not_allowed`, `confirmation_required`,
+`database_error`, `tool_error`. The agent decides on the code, not on the
+wording.
+
+The structured payload travels **inside `data`**, next to the prose: the rows of
+a query, the table list, the column list, the count. The text of the response
+does not change, so nothing that reads it today breaks.
+
 ## Install
 
 ```bash

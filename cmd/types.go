@@ -22,7 +22,10 @@ type MCPError struct {
 // without turning it into a protocol error.
 type ToolResponse struct {
 	Content []ContentItem `json:"content"`
-	IsError bool          `json:"isError,omitempty"`
+	// StructuredContent carries the common envelope: the 13 contract fields,
+	// with the native payload of the tool inside data.
+	StructuredContent any `json:"structuredContent,omitempty"`
+	IsError           bool `json:"isError,omitempty"`
 }
 
 // ContentItem is one text block inside a tool result.

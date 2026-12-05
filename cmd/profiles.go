@@ -159,14 +159,17 @@ func (p *profileClients) resolve(args map[string]interface{}) (*mysql.Client, er
 	return client, nil
 }
 
-func (p *profileClients) call(tool string, args map[string]interface{}) (string, error) {
+func (p *profileClients) call(tool string, args map[string]interface{}) (toolResult, error) {
 	if tool == "profiles" {
 		data, err := json.Marshal(p.names())
-		return string(data), err
+		if err != nil {
+			return toolResult{}, err
+		}
+		return toolResult{Text: string(data), Data: p.names()}, nil
 	}
 	client, err := p.resolve(args)
 	if err != nil {
-		return "", err
+		return toolResult{}, err
 	}
 	return callClientMethod(client, tool, args)
 }

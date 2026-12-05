@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-05
+
+### Added
+- **The common envelope.** Every tool response now publishes a 13-field envelope in `structuredContent`: `success`, `summary`, `command`, `path`, `exitCode`, `durationMs`, `timedOut`, `truncated`, `stdout`, `stderr`, `data`, `errors` and `requestId`. It is applied once at the dispatcher, so no tool can forget it. The text of the response does not change: the envelope is added, not substituted.
+- **The structured answer reaches the client.** The rows of a query, the table list, the column list, the count and the connection info now travel inside `data`, next to the prose that was already there. The tool handlers return the payload together with the text instead of throwing the structure away.
+- `errors`: coded failures `[{code, message}]`. A failure always carries one: a failure the agent cannot explain is a failure it cannot fix. Codes are stable: `invalid_arguments`, `read_only_violation`, `security_violation`, `table_not_allowed`, `confirmation_required`, `database_error`, `tool_error`.
+- `requestId`: a correlation identifier per call (`req-<hex>`), present in the envelope and in the server log.
+
+### Changed
+- The version is reported as `3.5.0`.
+
 ## [3.4.0] - 2026-11-27
 
 ### Changed

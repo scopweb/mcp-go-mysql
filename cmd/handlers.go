@@ -144,6 +144,7 @@ func handleToolCall(client *profileClients, msg *MCPMessage) *MCPMessage {
 		// NOT JSON-RPC protocol errors. Protocol errors are for transport/parsing issues.
 		// Errors are returned verbatim — driver/database messages are useful for
 		// the LLM to self-correct (typos in column names, wrong types, etc.).
+		// The common envelope travels in structuredContent with a coded error.
 		return &MCPMessage{
 			JSONRpc: JSONRPCVer,
 			ID:      msg.ID,
@@ -154,7 +155,8 @@ func handleToolCall(client *profileClients, msg *MCPMessage) *MCPMessage {
 						Text: err.Error(),
 					},
 				},
-				IsError: true,
+				StructuredContent: envelopeOf(toolName, toolResult{Text: err.Error()}, true),
+				IsError:           true,
 			},
 		}
 	}
@@ -167,9 +169,10 @@ func handleToolCall(client *profileClients, msg *MCPMessage) *MCPMessage {
 			Content: []ContentItem{
 				{
 					Type: "text",
-					Text: result,
+					Text: result.Text,
 				},
 			},
+			StructuredContent: envelopeOf(toolName, result, false),
 		},
 	}
 }
